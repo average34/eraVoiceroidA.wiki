@@ -82,16 +82,16 @@ TALENT:[A-Z]+:0
 ==========================
 ※以下の内容は、推奨事項であって、個人の感性で取り入れるかどうかは変わると思います。
 ※「やめましょう」という内容であっても、別にやめてもそんなには困りにくいかと思います。実際動くし。
-※ただ、他の人に口上やパッチを作ってもらいたいならばやったほうがいいと思います。
+※文法にこだわるくらいなら、もっとバリアントをエロくする工夫を凝らしたほうがいいとも思います。
 
 ERAの構文について一通り読むと、eramaker時代の文法が書かれていることが多いです。
 が、eramakerは2005年くらいのものなのでもういい加減不具合だらけなのと、開発に不便な要素が多すぎるため、今ではEmueraを使うのが主流でしょう。
 
 ここでは、EmueraでERBを書くときの推奨事項を書こうと思います。
 
----------------------------
+==========================
 数字による要素の指定 → 名前による要素の指定
----------------------------
+==========================
 
 emueraでは「名前による要素の指定」ができます。例えば、
 TALENT:0
@@ -114,27 +114,161 @@ https://freesoft.tvbok.com/freesoft/txt_fonts/textss-net-setting-tips.html
 
 
 
----------------------------
-一文字変数 → LOCALや#DIM
----------------------------
+==========================
+一文字変数 → LOCALや#DIM 
+==========================
+
 　一文字変数であるAやBを使うことも多いと思います。が、実際にバリアントを改造する段階になると、
 「この一文字変数はどこで使い回されているんだ！」と困る方も多いはず。あと単純にすごく「検索しづらい」です。
 そんなわけで、一文字変数を新規に使うのはなるべくやめましょう。
 
 ---------------------------
-ビット演算 → 他の変数を使う
+修正前
 ---------------------------
-　ビット演算という、便利なものがあります。条件文で&&や||といった記号で使われるアレのことですが、
-&や|といった1文字で使うこともあります。今回はこの後者についてお話します。
-これは、eramakerのように変数の数が限られており、限られたメモリの中でなんとかやりくりしよう、という中で特に効果を発揮するものでしたが、
-もう2020年になり、Emueraが主流となり、人々のパソコンはハイスペック化し、メモリ不足に悩まされることはなくなりました。
-で、一つのフラグ変数の中にいくつもの意味をもたせるために今までビット演算は使われてきたわけですが、
-多数のフラグを扱いたいなら配列を贅沢に使ったほうが可読性が高いです。読みやすい。
-そんなわけで、ビット演算を今後条件文以外で使うのはやめたほうがいいと思います。
+
+@MAIN_FUNCTION
+A = 2
+B = 3
+CALL SWAP_AB_FUNCTION
+PRINTFORML A == {A}
+PRINTFORML B == {B}
+
+@SWAP_AB_FUNCTION
+C = 0
+
+IF B > A
+	C = B
+	B = A
+	A = C
+ENDIF
 
 ---------------------------
-GOTO文 → While文
+修正案その1(よわい)
 ---------------------------
+
+@MAIN_FUNCTION
+A = 2
+B = 3
+CALL SWAP_AB_FUNCTION
+PRINTFORML A == {A}
+PRINTFORML B == {B}
+
+@SWAP_AB_FUNCTION
+;初期化
+LOCAL = 0
+
+IF B > A
+	LOCAL = B
+	B = A
+	A = LOCAL
+ENDIF
+;廃棄
+LOCAL = 0
+
+
+---------------------------
+修正案その2-1
+---------------------------
+
+
+@MAIN_FUNCTION
+A = 2
+B = 3
+CALL SWAP_AB_FUNCTION
+PRINTFORML A == {A}
+PRINTFORML B == {B}
+
+@SWAP_AB_FUNCTION
+#DIM Temp
+Temp = 0
+
+IF B > A
+	Temp = B
+	B = A
+	A = Temp
+ENDIF
+
+
+---------------------------
+修正案その2-2（つよい）
+---------------------------
+
+@MAIN_FUNCTION
+#DIM PrimaryValue = 2
+#DIM SecondaryValue = 3
+CALL SWAP_FUNCTION(PrimaryValue,SecondaryValue)
+PRINTFORML PrimaryValue == {PrimaryValue}
+PRINTFORML SecondaryValue == {SecondaryValue}
+
+;First, Second 入れ替える変数（参照渡し）
+@SWAP_FUNCTION(First,Second)
+#FUNCTION 
+#DIM REF First
+#DIM REF Second
+#DIM Temp
+Temp = 0
+
+IF First > Second
+	Temp = Second
+	Second = First
+	First = Temp
+ENDIF
+
+
+
+---------------------------
+修正案その2-3（ヘッダーを使う）
+---------------------------
+
+<Header.ERH>　内
+#DIM PrimaryValue = 2
+#DIM SecondaryValue = 3
+
+
+
+<MAIN.ERB> 内
+
+@MAIN_FUNCTION
+PrimaryValue = 2
+SecondaryValue = 3
+CALL SWAP_FUNCTION(PrimaryValue,SecondaryValue)
+PRINTFORML PrimaryValue == {PrimaryValue}
+PRINTFORML SecondaryValue == {SecondaryValue}
+
+;First, Second 入れ替える変数（参照渡し）
+@SWAP_FUNCTION(First,Second)
+#FUNCTION 
+#DIM REF First
+#DIM REF Second
+#DIM Temp
+Temp = 0
+
+IF First > Second
+	Temp = Second
+	Second = First
+	First = Temp
+ENDIF
+
+---------------------------
+解説
+---------------------------
+「修正前」では、グローバル変数を3つも贅沢に使っています。これでは、別の関数で変数A,B,Cが使われると元の値が途中で書き換わる可能性があります。
+これは非常にまずいコードです。
+
+「修正案その1(よわい)」では、とりあえず変数Cを使わずにLOCALを使うことで、変数Cの書き換えを防いでいます。
+「修正案その2-1」では、LOCALという名前をやめて「Temp」という役割をもたせた名前にすることで、その変数が何に使われるかを明らかにすることができます。
+また、#DIM で宣言した変数は関数を抜けると破棄されるし、他の関数によって書き換わることが一切なくなるので、安心して関数内で使い回せます。
+「修正案その2-2」では、変数A,Bも#DIM で宣言した変数に置き換えることによって、グローバル変数を一切使わない構成にしています。
+ただ、DIMで定義した変数では、他の関数であるSWAP_AB_FUNCTIONで値の書き込みと読み込みがしにくいため、
+SWAP_FUNCTIONという式中関数に変えて、「参照渡し」をしています。
+「修正案その2-3」では、PrimaryValueやSecondaryValueを、他の関数でも使いたい場合での処理です。
+ヘッダーファイル内で宣言をすることで、グローバルなユーザー定義変数を使うことができます。
+
+
+
+==========================
+GOTO文 → While文
+==========================
 　GOTO文は扱いが難しいです。Wikipediaにも以下のように書いてあります：
 ＞Cなどの構造化プログラミング言語においては、goto文はむやみに使ってはいけないというルールが、プロジェクト等のガイドライン等として定められていることがある。これは、goto文が原始的で自由度の高すぎる機能であるため、安易なgoto文の使用はプログラムの構造化を妨げ、デバッグなどが行いにくくなり、バグの発生や、メンテナンス性・可読性の低下の原因になりやすいからである。 
 ＞しかし、多重にネストしたfor文やif文、while文などでエラー処理や例外処理などが複雑になる場合はgoto文を使った方がプログラムがすっきりと書けるケースもあるため、プログラムの構造を熟知したプログラマが状況に応じて使い分けるものとされている。
@@ -142,29 +276,48 @@ GOTO文 → While文
 
 で、eraでの扱いはどうかというと、特に「INPUT_LOOP」に対するGOTOが多いです。
 他のプログラミング言語、C++やC#、Pythonなどでは、
-inputループは「While」文を使って実装されることが多いです。
+inputループは「While」文を使って実装されることが多いです。これはEmueraにも実装されています。
+INPUT_LOOPを複数置きたいときなどに困りますので、基本的にはeraでも「WHILE」文を使うことをおすすめします。
 
 また、ifやforのネストから抜け出す場合にもしばしばGOTOが使われます。
 このタイプのGOTOは、C#やpythonなどの最近の言語では「continue」または「break」を用いてネストを脱出しています。
+もちろんこれらもEmueraに実装されています。
 
 そんなわけで、GOTOの代替手段はいっぱいあります。
 が、EmueraのEraBasicは残念ながら最近の言語のように便利ではないため、致し方なくGOTOを使う場面もあるでしょう。
 完全に使うなとまでは言いませんが、(例外発生などの重要な場面以外で)使うのは控えたほうがよろしいでしょう。
 
 
+---------------------------
 修正前
+---------------------------
 
 	$INPUT_LOOP
 	INPUT
 	IF RESULT == 1
 		;処理
+	ELSEIF RESULT == 2
+		;処理
 	ELSE
 		GOTO INPUT_LOOP
 	ENDIF
 
+---------------------------
 修正後
+---------------------------
 
-
+WHILE TRUE
+	INPUT
+	IF RESULT == 1
+		;処理
+		BREAK
+	ELSEIF RESULT == 2
+		;処理
+		BREAK
+	ELSE
+		;何もしない
+	ENDIF
+WEND
 
 
 ---------------------------
@@ -198,5 +351,9 @@ inputループは「While」文を使って実装されることが多いです�
 上達法その5.eraのためのデザインパターン
 ==========================
 
-・一括レベル上げ
-・画像挿入
+・実行不可能なコマンドを暗く表示する（eratohoJ+）
+・一括レベル上げ（eratohoJ+など）
+・画像挿入(eraVoiceroid触手宮)
+・ゲージバー（eratohoЯeverse）
+・CSVからCALLNAMEを取得
+・コマンド等を等幅に整形する
