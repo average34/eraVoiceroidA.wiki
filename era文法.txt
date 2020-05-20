@@ -315,7 +315,7 @@ WHILE TRUE
 		;処理
 		BREAK
 	ELSE
-		;何もしない
+		CONTINUE
 	ENDIF
 WEND
 
